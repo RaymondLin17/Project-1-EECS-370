@@ -101,6 +101,34 @@ main(int argc, char **argv)
         printf("label: %s, address: %d\n", labelTable[i].name, labelTable[i].address);
     }
 
+    address = 0;
+    rewind(inFilePtr);
+
+    while (readAndParse(inFilePtr, label, opcode, arg0, arg1, arg2)) {
+
+        int instruction;
+        if (!strcmp(opcode, "add") || !strcmp(opcode, "nor")) {
+            instruction = buildRType(opcode, arg0, arg1, arg2);
+        } else if (!strcmp(opcode, "lw") || !strcmp(opcode, "sw") || !strcmp(opcode, "beq")) {
+            instruction = buildIType(opcode, arg0, arg1, arg2, address, labelTable, numLabels);
+        } else if (!strcmp(opcode, "jalr")) {
+            instruction = buildJType(arg0, arg1);
+        } else if(!strcmp(opcode, "halt") || !strcmp(opcode, "noop")) {
+            instruction = buildOType(opcode);
+        } else if (!strcmp(opcode, ".fill")) {
+            instruction = resolveFillValue(arg0, labelTable, numLabels);
+        } else if (!strcmp(opcode, "b")) {
+            instruction = buildIType("beq", "0", "0", arg0, address, labelTable, numLabels);
+        } else if (!strcmp(opcode, "jump")) {
+            instruction = buildJType(arg0, "0");
+        } else {
+            printf("error: unrecognized opcode '%s'\n", opcode);
+            exit(1);
+        }
+        printHexToFile(outFilePtr, instruction);
+        address++;
+    }
+
     return(0);
 }
 
@@ -213,6 +241,7 @@ static int buildIType(char *opcode, char *arg0, char *arg1, char *arg2, int addr
     if (!isNumber(arg2)) {
         int address1 = findLabel(labelTable, numLabels, arg2);
         if (address1 == -1) {
+            printf("error: undefined label '%s'\n", arg2);
             exit(1);
         } else {
             offset = labelTable[address1].address;
@@ -267,6 +296,7 @@ static int resolveFillValue(char *arg0, Label *labelTable, int numLabels) {
         int address1;
         address1 = findLabel(labelTable, numLabels, arg0);
         if (address1 == -1) {
+            printf("error: undefined label '%s'\n", arg0);
             exit(1);
         } else {
             value = labelTable[address1].address;
