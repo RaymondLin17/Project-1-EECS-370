@@ -37,6 +37,11 @@ static inline int convertNum(int32_t);
 
 static int endsWith(char *, char *);
 
+static int getOpcode(int instruction);
+static int getRegA(int instruction);
+static int getRegB(int instruction);
+static int getDestReg(int instruction);
+static int getOffset(int instruction);
 
 int 
 main(int argc, char **argv)
@@ -75,10 +80,85 @@ main(int argc, char **argv)
             printf("mem[ %d ] 0x%08X\n", state.numMemory, state.mem[state.numMemory]);
     }
 
+    while (1) {
+        printState(&state);
+
+        int instruction = state.mem[state.pc];
+        int opcode = getOpcode(instruction);
+
+        state.numInstructionsExecuted++;
+        state.pc++;
+
+        if (opcode == 0) {
+            int regA = getRegA(instruction);
+            int regB = getRegB(instruction);
+            int destReg = getDestReg(instruction);
+            state.reg[destReg] = state.reg[regA] + state.reg[regB];
+
+        } else if (opcode == 1) {
+            int regA = getRegA(instruction);
+            int regB = getRegB(instruction);
+            int destReg = getDestReg(instruction);
+            state.reg[destReg] = ~(state.reg[regA] | state.reg[regB]);
+        } else if (opcode == 2) {
+            int regA = getRegA(instruction);
+            int regB = getRegB(instruction);
+            int offset = getOffset(instruction);
+            state.reg[regB] = state.mem[state.reg[regA] + offset];
+        } else if (opcode == 3) {
+            int regA = getRegA(instruction);
+            int regB = getRegB(instruction);
+            int offset = getOffset(instruction);
+            state.mem[state.reg[regA] + offset] = state.reg[regB];
+        } else if (opcode == 4) {
+            int regA = getRegA(instruction);
+            int regB = getRegB(instruction);
+            int offset = getOffset(instruction);
+            if (state.reg[regA] == state.reg[regB]) {
+                state.pc = state.pc - 1 + 1 + offset;
+            }
+        } else if (opcode == 5) {
+            int regA = getRegA(instruction);
+            int regB = getRegB(instruction);
+            state.reg[regB] = state.pc;
+            state.pc = state.reg[regA];
+        } else if (opcode == 6) {
+            state.reg[0] = 0;
+            break;
+        } else if (opcode == 7) {
+
+        }
+
+        state.reg[0] = 0;
+    }
+
+    printStats(&state);
+    printState(&state);
     //Your code ends here! 
 
     fclose(filePtr);
     return(0);
+}
+
+static int getOpcode(int instruction) {
+    return (instruction >> 22) & 0x7;
+}
+
+static int getRegA(int instruction) {
+    return (instruction >> 19) & 0x7;
+}
+
+static int getRegB(int instruction) {
+    return (instruction >> 16) & 0x7;
+}
+
+static int getDestReg(int instruction) {
+    return instruction & 0x7;
+}
+
+static int getOffset(int instruction) {
+    int rawOffset = instruction & 0xFFFF;
+    return convertNum(rawOffset);
 }
 
 /*
@@ -91,7 +171,7 @@ void printState(stateType *statePtr) {
     printf("\tpc %d\n", statePtr->pc);
     printf("\tmemory:\n");
     for (i=0; i<statePtr->numMemory; i++) {
-        printf("\t\tmem[ %d ] 0x%08X\n", i, statePtr->mem[i]);
+       printf("\t\tmem[ %d ] 0x%08X\n", i, statePtr->mem[i]);
     }
     printf("\tregisters:\n");
 	  for (i=0; i<NUMREGS; i++) {
